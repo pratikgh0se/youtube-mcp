@@ -82,7 +82,7 @@ Caption downloads create a new destination with user-only permissions. Existing 
 
 `youtube_get_comments(videoId)` is the public, specific-video comment-listing operation. `youtube_list_channel_comment_threads` lists comment threads associated with videos on the authenticated channel; those comments may be authored by anyone.
 
-Transcript retrieval is best effort. A video may have no accessible transcript, and an unavailable transcript is reported as unavailable rather than turning otherwise public metadata into an error.
+Transcript retrieval is best effort. A video may have no accessible transcript, and an unavailable transcript is reported as unavailable rather than turning otherwise public metadata into an error. `youtube_get_transcript` takes an optional `lang` (ISO code, default `en`). If the video has no track in that language, the tool returns the default track and marks it with `fallback: true`; the `lang` field always names the language that was returned when YouTube reports it.
 
 ## Run locally
 

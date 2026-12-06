@@ -28,8 +28,12 @@ export type VideoStats = {
 };
 export type CommentsInput = { videoId: string; maxResults?: number };
 
+export type TranscriptInput = VideoInput & { lang?: string };
+export const DEFAULT_TRANSCRIPT_LANG = 'en';
+
+export type TranscriptFetcherConfig = { lang?: string };
 export type TranscriptFetcher = {
-  fetchTranscript(videoId: string): Promise<Array<{ text: string }>>;
+  fetchTranscript(videoId: string, config?: TranscriptFetcherConfig): Promise<Array<{ text: string; lang?: string }>>;
 };
 
 export class PublicService {
@@ -167,15 +171,43 @@ export class PublicService {
     }
   }
 
-  async getTranscript(input: VideoInput): Promise<TranscriptResult> {
+  async getTranscript(input: TranscriptInput): Promise<TranscriptResult> {
+    const requested = input.lang ?? DEFAULT_TRANSCRIPT_LANG;
+    let entries: Array<{ text: string; lang?: string }>;
+    let usedDefaultTrack = false;
     try {
-      const entries = await this.transcriptFetcher.fetchTranscript(input.videoId);
-      const text = entries.map((entry) => entry.text.trim()).filter(Boolean).join(' ');
-      return text ? { available: true, source: 'best_effort', text } : { available: false, source: 'best_effort' };
+      entries = await this.transcriptFetcher.fetchTranscript(input.videoId, { lang: requested });
     } catch {
+      // The requested language is missing (or the request failed): try the video's default track.
+      try {
+        entries = await this.transcriptFetcher.fetchTranscript(input.videoId);
+        usedDefaultTrack = true;
+      } catch {
+        return { available: false, source: 'best_effort' };
+      }
+    }
+    const text = entries.map((entry) => entry.text.trim()).filter(Boolean).join(' ');
+    if (!text) {
       return { available: false, source: 'best_effort' };
     }
+    const reported = entries.find((entry) => entry.lang)?.lang;
+    const lang = reported ?? (usedDefaultTrack ? undefined : requested);
+    const fallback = usedDefaultTrack || (lang !== undefined && !sameLanguage(requested, lang));
+    return {
+      available: true,
+      source: 'best_effort',
+      text,
+      ...(lang ? { lang } : {}),
+      ...(fallback ? { fallback: true as const } : {}),
+    };
   }
+}
+
+// "en" matches "en" and "en-GB"; a requested region ("pt-BR") must match exactly.
+function sameLanguage(requested: string, actual: string): boolean {
+  const want = requested.toLowerCase();
+  const got = actual.toLowerCase();
+  return want === got || (!want.includes('-') && got.split('-')[0] === want);
 }
 
 function withQuota<T>(items: T, quotaUnits: number): ToolResult<T> {

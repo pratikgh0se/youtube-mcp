@@ -86,6 +86,122 @@ describe('PublicService', () => {
     });
   });
 
+  it('requests the English transcript by default and reports its language', async () => {
+    const calls: unknown[][] = [];
+    const service = new PublicService(
+      new YouTubeClient(config(), { createAuthorizedApi: () => api(), createPublicApi: () => api() }),
+      {
+        fetchTranscript: async (...args: unknown[]) => {
+          calls.push(args);
+          return [{ text: ' Hello ', lang: 'en' }, { text: 'world', lang: 'en' }];
+        },
+      },
+    );
+
+    const result = await service.getTranscript({ videoId: 'abc' });
+    expect(calls).toEqual([['abc', { lang: 'en' }]]);
+    expect(result).toEqual({
+      available: true,
+      source: 'best_effort',
+      text: 'Hello world',
+      lang: 'en',
+    });
+  });
+
+  it('passes a requested transcript language to the fetcher', async () => {
+    const calls: unknown[][] = [];
+    const service = new PublicService(
+      new YouTubeClient(config(), { createAuthorizedApi: () => api(), createPublicApi: () => api() }),
+      {
+        fetchTranscript: async (...args: unknown[]) => {
+          calls.push(args);
+          return [{ text: 'Hola', lang: 'es' }];
+        },
+      },
+    );
+
+    await expect(service.getTranscript({ videoId: 'abc', lang: 'es' })).resolves.toEqual({
+      available: true,
+      source: 'best_effort',
+      text: 'Hola',
+      lang: 'es',
+    });
+    expect(calls).toEqual([['abc', { lang: 'es' }]]);
+  });
+
+  it('falls back to the default track and flags the other language when the requested one is missing', async () => {
+    const calls: unknown[][] = [];
+    const service = new PublicService(
+      new YouTubeClient(config(), { createAuthorizedApi: () => api(), createPublicApi: () => api() }),
+      {
+        fetchTranscript: async (...args: unknown[]) => {
+          calls.push(args);
+          if (args[1] !== undefined) {
+            throw new Error('No transcripts are available in en this video (abc). Available languages: ar');
+          }
+          return [{ text: 'مرحبا', lang: 'ar' }];
+        },
+      },
+    );
+
+    await expect(service.getTranscript({ videoId: 'abc' })).resolves.toEqual({
+      available: true,
+      source: 'best_effort',
+      text: 'مرحبا',
+      lang: 'ar',
+      fallback: true,
+    });
+    expect(calls).toEqual([['abc', { lang: 'en' }], ['abc']]);
+  });
+
+  it('flags a transcript whose language differs from the requested one', async () => {
+    const service = new PublicService(
+      new YouTubeClient(config(), { createAuthorizedApi: () => api(), createPublicApi: () => api() }),
+      { fetchTranscript: async () => [{ text: '你好', lang: 'zh-Hans' }] },
+    );
+
+    await expect(service.getTranscript({ videoId: 'abc' })).resolves.toEqual({
+      available: true,
+      source: 'best_effort',
+      text: '你好',
+      lang: 'zh-Hans',
+      fallback: true,
+    });
+  });
+
+  it('treats a regional track of the requested language as a match', async () => {
+    const service = new PublicService(
+      new YouTubeClient(config(), { createAuthorizedApi: () => api(), createPublicApi: () => api() }),
+      { fetchTranscript: async () => [{ text: 'Hello', lang: 'en-GB' }] },
+    );
+
+    await expect(service.getTranscript({ videoId: 'abc' })).resolves.toEqual({
+      available: true,
+      source: 'best_effort',
+      text: 'Hello',
+      lang: 'en-GB',
+    });
+  });
+
+  it('reports unavailable when neither the requested nor the default track exists', async () => {
+    const calls: unknown[][] = [];
+    const service = new PublicService(
+      new YouTubeClient(config(), { createAuthorizedApi: () => api(), createPublicApi: () => api() }),
+      {
+        fetchTranscript: async (...args: unknown[]) => {
+          calls.push(args);
+          throw new Error('Transcript is disabled on this video');
+        },
+      },
+    );
+
+    await expect(service.getTranscript({ videoId: 'abc' })).resolves.toEqual({
+      available: false,
+      source: 'best_effort',
+    });
+    expect(calls).toEqual([['abc', { lang: 'en' }], ['abc']]);
+  });
+
   it('returns a compact video record with video quota context', async () => {
     const requests: Record<string, unknown>[] = [];
     const service = new PublicService(
