@@ -49,6 +49,11 @@ export const listChannelVideosSchema = z.object({
   pageToken: pageTokenField,
 });
 export const videoSchema = z.object({ videoId });
+export const transcriptSchema = z.object({
+  videoId,
+  lang: z.string().regex(/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/, 'Use an ISO 639-1 language code such as en or zh-Hans.').optional()
+    .describe('Transcript language code, e.g. en, es or zh-Hans. Default en. If that language is missing, the default track is returned with fallback: true and its lang.'),
+});
 export const channelSchema = z.object({ channelId: channelIdField.describe('Channel ID (UC...) of the channel to look up.') });
 export const commentsSchema = z.object({ videoId, maxResults });
 export const listSchema = z.object({ maxResults });

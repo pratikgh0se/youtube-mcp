@@ -211,4 +211,8 @@ export type TranscriptResult = {
   available: boolean;
   source: 'best_effort' | 'owned_caption';
   text?: string;
+  /** Language code of the returned transcript, when known. */
+  lang?: string;
+  /** True when the returned transcript is not in the requested language. */
+  fallback?: true;
 };

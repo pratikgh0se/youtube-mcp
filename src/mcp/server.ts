@@ -63,6 +63,7 @@ import {
   searchSchema,
   subscribeSchema,
   unsubscribeSchema,
+  transcriptSchema,
   videoSchema,
   videoCategoriesSchema,
   cancelUploadSchema,
@@ -154,7 +155,7 @@ export function createMcpServer(dependencies: McpDependencies): McpServer {
   server.registerTool('youtube_get_video', readTool('Get a public YouTube video by ID.', videoSchema), (input) => resultOf(() => dependencies.public.getVideo(input)));
   server.registerTool('youtube_get_channel', readTool('Get a public YouTube channel by ID.', channelSchema), (input) => resultOf(() => dependencies.public.getChannel(input)));
   server.registerTool('youtube_get_comments', readTool('List public comment threads for a specific video.', commentsSchema), (input) => resultOf(() => dependencies.public.getComments(input)));
-  server.registerTool('youtube_get_transcript', readTool('Get a best-effort public transcript for a video.', videoSchema), (input) => resultOf(() => dependencies.public.getTranscript(input)));
+  server.registerTool('youtube_get_transcript', readTool('Get a best-effort public transcript for a video. Optional lang (default en). The result reports the returned lang, and fallback: true when that is not the requested language.', transcriptSchema), (input) => resultOf(() => dependencies.public.getTranscript(input)));
 
   server.registerTool('youtube_my_account', readTool('Get the authenticated YouTube channel.', emptySchema), () => resultOf(() => dependencies.account.myAccount()));
   server.registerTool('youtube_list_subscriptions', readTool('List subscriptions for the authenticated account, with pagination. details: true adds subscriberCount, videoCount and lastUploadAt per channel and costs about 1 extra quota unit per returned channel.', listSubscriptionsSchema), (input) => resultOf(() => dependencies.account.listSubscriptionsPage(input)));
