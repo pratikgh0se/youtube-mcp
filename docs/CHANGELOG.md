@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.3.4]
+
+### Fixed
+- `youtube_get_transcript` returned an auto-translated track (often Arabic or Chinese) for many English videos, because it requested no language and the library took the first caption track. It now requests English by default.
+
+### Added
+- `youtube_get_transcript` accepts an optional `lang` (ISO code, default `en`). If the video has no track in that language, the tool returns the default track and sets `fallback: true`. The result reports the returned `lang` when YouTube gives it.
+
 ## [0.3.3]
 
 ### Added
